@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Song Finder</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1c1c1a;--mut:#6b6b66;--card:#fff;--bd:#e3e3de;--ac:#5b3df5}
+@media(prefers-color-scheme:dark){:root{--bg:#141413;--fg:#f2f2ee;--mut:#9a9a93;--card:#1e1e1c;--bd:#33332f;--ac:#8f7bff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:48px 20px}
+h1{font-size:28px;margin:0 0 6px}p.sub{color:var(--mut);margin:0 0 24px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1;min-width:220px;padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
+button{padding:12px 20px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.card{margin-top:16px;padding:16px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
+.card h3{margin:0}.card small{color:var(--mut)}a{color:var(--ac)}
+</style></head><body><main>
+<h1>Song Finder</h1>
+<p class="sub">Paste a video or audio link. We scan several points in it and identify the music, even under talking.</p>
+<div class="row"><input id="url" placeholder="Paste a link https://..." autofocus><button id="go">Find song</button></div>
+<p class="sub" style="margin:14px 0 8px">or upload a video / audio file</p>
+<input id="file" type="file" accept="video/*,audio/*">
+<div id="out"></div>
+<script>
+const $=id=>document.getElementById(id),out=$('out'),btn=$('go');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function go(){
+  const url=$('url').value.trim(), file=$('file').files[0]; if(!url&&!file) return;
+  btn.disabled=true; btn.textContent='Listening…'; out.innerHTML='<div class="card">Downloading audio and scanning clips. This can take up to a minute.</div>';
+  try{
+    let opts; if(file){const fd=new FormData();fd.append('file',file);opts={method:'POST',body:fd};}
+    else opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})};
+    const r=await fetch('/api/identify',opts);
+    const d=await r.json();
+    if(d.error){out.innerHTML=`<div class="card">${esc(d.error)}</div>`;}
+    else if(!d.matches.length){out.innerHTML=`<div class="card">${esc(d.message)}</div>`;}
+    else out.innerHTML=d.matches.map(m=>`<div class="card"><h3>${esc(m.title)}</h3>
+      <div>${esc(m.artist)}${m.album?' · '+esc(m.album):''}</div>
+      <small>Matched in ${m.clips_matched} of ${m.clips_tried} clips (first at ${m.found_at_seconds}s)</small>
+      ${m.song_link?`<div><a href="${esc(m.song_link)}" target="_blank" rel="noopener">Listen</a></div>`:''}</div>`).join('');
+  }catch(e){out.innerHTML='<div class="card">Something went wrong. Try again.</div>';}
+  btn.disabled=false; btn.textContent='Find song';
+}
+btn.onclick=go; $('url').addEventListener('keydown',e=>e.key==='Enter'&&go());
+</script></main></body></html>
