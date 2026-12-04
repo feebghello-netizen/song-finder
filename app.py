@@ -5,7 +5,8 @@ from flask import Flask, request, jsonify, send_from_directory
 AUDD_TOKEN = os.environ.get("AUDD_API_TOKEN")
 CLIP_SECONDS = 20
 
-app = Flask(__name__, static_folder="static")
+BASE = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100 MB uploads (free plan has little memory)
 
 
@@ -82,7 +83,7 @@ def identify_audio(audio, tmp):
 
 @app.route("/")
 def index():
-    return send_from_directory("static", "index.html")
+    return send_from_directory(BASE, "index.html")
 
 
 @app.route("/api/identify", methods=["POST"])
